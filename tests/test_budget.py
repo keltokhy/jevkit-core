@@ -189,6 +189,24 @@ def test_a_backend_s_first_request_goes_alone_until_its_price_is_known():
     run(exercise())
 
 
+def test_a_first_request_that_fails_uncharged_stops_sending_requests_alone():
+    async def exercise():
+        budget = Budget(1.0)
+        probe = await budget.reserve(HOSTED, 1000)
+        waiting = [asyncio.ensure_future(budget.reserve(HOSTED, 1000)) for _ in range(3)]
+        await asyncio.sleep(0)
+        assert not any(t.done() for t in waiting)
+        probe.fail()  # the provider is down: nothing was charged, nothing learned
+        holds = await asyncio.wait_for(asyncio.gather(*waiting), 1)  # all go together, not one by one
+        assert not budget.rates and all(h.probe is None for h in holds)
+        assert budget.try_reserve(HOSTED, 1000) is not None
+        unsent = await Budget(1.0).reserve(HOSTED, 1000)
+        unsent.release()  # never sent: the backend is still probed
+        assert unsent.budget._probe_key(HOSTED) is not None
+
+    run(exercise())
+
+
 def test_a_reservation_that_does_not_fit_waits_for_money_to_come_back_in_turn():
     async def exercise():
         rate = 0.03e-6

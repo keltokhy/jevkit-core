@@ -6,7 +6,9 @@ charge has been seen. It goes out only when that fits beside what is spent and w
 in the air hold. Reservations wait their turn, first come first served: one that does not fit waits for
 money held elsewhere to come back, and is refused only when nothing is held and it still does not fit.
 Until a backend has charged anything, its first request goes alone, so a price far from the estimate is
-learned from one request rather than paid on many. So the limit is passed only when a price rises while
+learned from one request rather than paid on many. A first request that fails without a charge ends that:
+the backend is no longer probed, so an outage does not send every request alone through its retries.
+So the limit is passed only when a price rises while
 requests are in the air, and `rises` counts that.
 
 The limit is the tool's to choose; `math.inf` is no limit, and 0 allows only answers that cost nothing:
@@ -63,6 +65,14 @@ class Hold:
             self.budget._unprobe(self.probe)
             self.budget._free(self.amount)
 
+    def fail(self) -> None:
+        """The request was sent and failed without a charge. Its backend's price stays unknown, but the
+        backend stops going one request at a time: in an outage every request would fail alone, each
+        through its own retries. Reservations keep the MARGIN on the list price until a charge is seen."""
+        if self.open and self.probe is not None:
+            self.budget._unprobed.add(self.probe)
+        self.release()
+
 
 class Budget:
     """A spending limit in dollars, shared by every request of a run, across clients."""
@@ -81,6 +91,7 @@ class Budget:
             deque()
         )  # (future, price, make, probe)
         self._probing: dict[str, int] = {}  # backends with no charge seen yet -> their requests in the air
+        self._unprobed: set[str] = set()  # backends whose first request failed uncharged: no longer alone
         self._parent: Budget | None = None
         self._closing = False
 
@@ -140,10 +151,12 @@ class Budget:
     def _probe_key(self, backend: Backend) -> str | None:
         """The backend whose first request goes alone: under a limit, priced, and no charge seen yet."""
         key = _rate_key(backend)
-        return key if not self.unlimited and backend.price_per_mtok > 0 and key not in self.rates else None
+        if self.unlimited or backend.price_per_mtok <= 0 or key in self.rates or key in self._unprobed:
+            return None
+        return key
 
     def _probe_clear(self, probe: str | None) -> bool:
-        return probe is None or probe in self.rates or not self._probing.get(probe)
+        return probe is None or probe in self.rates or probe in self._unprobed or not self._probing.get(probe)
 
     def try_reserve(self, backend: Backend, tokens: int) -> Hold | None:
         """A hold now if there is room and nobody is waiting, else None, never a refusal: for extras such
@@ -238,8 +251,8 @@ class Budget:
             if future.done():
                 self._waiting.popleft()
                 continue
-            if probe is not None and probe in self.rates:
-                probe = None  # priced since it joined the line
+            if probe is not None and (probe in self.rates or probe in self._unprobed):
+                probe = None  # priced, or its probe failed, since it joined the line
             amount = price()
             if not self._probe_clear(probe):
                 return  # the backend's first request is out: learn its price before sending more

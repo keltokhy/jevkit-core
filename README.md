@@ -134,7 +134,8 @@ reports. TypeSafe calls images
 - **Flags** mean the same in every tool: `--budget none` is no limit and `--budget 0` spends nothing,
   and `JEV_BUDGET` sets a budget for every tool at once.
 - **Errors** keep their wording across tools: a fatal status reads `PROVIDER said 401: detail`, a
-  bad request reads `HTTP 400: detail`, and exhaustion reads `gave up after 15s (last failure)`.
+  bad request reads `HTTP 400: detail`, and exhaustion reads `gave up after 4 attempts (last failure)`
+  when the retries ran out, or `gave up after 15s (last failure)` when the deadline did.
   Both status errors carry `provider`, `status` and `detail` for tools that word or redact them.
 
 ## Local servers

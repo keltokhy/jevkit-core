@@ -1,5 +1,6 @@
 import asyncio
 import json
+import pickle
 
 import httpx
 import pytest
@@ -184,3 +185,27 @@ def test_cancellation_does_not_start_another_attempt():
 
     run(exercise())
     assert len(calls) == 1 and cancelled == [True]
+
+
+def test_exhaustion_names_the_limit_that_stopped_it(monkeypatch):
+    async def sleep(delay):
+        pass
+
+    monkeypatch.setattr("jevkit_runtime.transport.asyncio.sleep", sleep)
+
+    async def exercise(timeout, retry_after):
+        def fake(request):
+            return httpx.Response(500, headers={"Retry-After": retry_after})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http:
+            with pytest.raises(RequestExhausted) as caught:
+                await post(
+                    http, "https://fixture.invalid", {}, provider="fake", timeout=timeout, attempts=4, delay=0
+                )
+        return caught.value
+
+    retries = run(exercise(15, "0"))  # four quick failures, long before the deadline
+    assert str(retries) == "gave up after 4 attempts (HTTP 500)" and retries.attempts == 4
+    deadline = run(exercise(1, "5"))  # the next pause would pass the deadline
+    assert str(deadline) == "gave up after 1s (HTTP 500)" and deadline.attempts is None
+    assert str(pickle.loads(pickle.dumps(retries))) == str(retries)

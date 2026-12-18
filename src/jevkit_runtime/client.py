@@ -719,7 +719,7 @@ class Client:
                 hold.settle(hold.amount)
             raise
         except BaseException:
-            hold.release()  # refused or failed before any charge came back
+            hold.fail()  # refused or failed before any charge came back
             raise
         return self._answered(data, questions, keys, hold)
 
@@ -741,7 +741,7 @@ class Client:
     def _late(self, kind: str, payload, questions, keys, hold: Hold) -> None:
         """A worker's answer to a request its caller stopped waiting for: still metered, charged and kept."""
         if kind != "ok":
-            hold.release()
+            hold.fail()
             return
         try:
             self._answered(payload, questions, keys, hold)

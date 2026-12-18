@@ -561,3 +561,29 @@ def test_a_hedge_the_budget_has_no_room_for_is_skipped_without_counting_a_refusa
             assert client.meter.hedges == 0 and not client.budget.exhausted
 
     run(exercise())
+
+
+def test_under_a_budget_an_outage_does_not_send_requests_one_at_a_time():
+    in_air = peak = 0
+
+    async def respond(request):
+        nonlocal in_air, peak
+        in_air += 1
+        peak = max(peak, in_air)
+        await asyncio.sleep(0.02)
+        in_air -= 1
+        return httpx.Response(500, json={"error": "down"})
+
+    async def exercise():
+        budget = Budget(1.0)
+        async with Client(
+            BACKEND, attempts=1, budget=budget, concurrency=8, transport=httpx.MockTransport(respond)
+        ) as client:
+            results = await asyncio.gather(
+                *(client.ask(f"text {i}", QUESTIONS) for i in range(8)), return_exceptions=True
+            )
+        assert all(isinstance(r, JevError) for r in results)
+        assert budget.held == 0 and not budget.rates
+
+    run(exercise())
+    assert peak > 1  # the first failure frees the rest to go together

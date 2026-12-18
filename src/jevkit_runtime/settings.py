@@ -24,6 +24,10 @@ class Settings:
     model: str | None = None
     price_per_mtok: float | None = None  # JEV_PRICE_PER_MTOK when set; see list_price
     budget: float | None = None  # JEV_BUDGET when set: dollars, or math.inf for "none"; else the tool decides
+    # JEV_MAX_REQUEST_TOKENS and JEV_MAX_READ_TOKENS when set: the provider's input limits, for a gateway
+    # that serves a model with a longer (or shorter) context than the catalog says.
+    max_request_tokens: int | None = None
+    max_read_tokens: int | None = None
     environ: Mapping[str, str] = field(default_factory=lambda: os.environ, repr=False, compare=False)
 
     @classmethod
@@ -60,6 +64,8 @@ class Settings:
             model=env.get("JEV_MODEL") or None,
             price_per_mtok=price,
             budget=budget,
+            max_request_tokens=_token_limit(env, "JEV_MAX_REQUEST_TOKENS"),
+            max_read_tokens=_token_limit(env, "JEV_MAX_READ_TOKENS"),
             environ=env,
         )
 
@@ -77,3 +83,16 @@ class Settings:
         if path.is_file() and (key := path.read_text().strip()):
             return key, "file"
         return "", "none"
+
+
+def _token_limit(env: Mapping[str, str], variable: str) -> int | None:
+    raw = env.get(variable, "").strip().replace("_", "")
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        raise JevFatal(f"{variable} must be a whole number of tokens, not {raw!r}") from None
+    if value < 1:
+        raise JevFatal(f"{variable} must be at least 1")
+    return value

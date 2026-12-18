@@ -56,7 +56,7 @@ width. `plan_packed` shows the calls, hits and cost without sending, and `send_p
 
 | Module | Owns |
 |---|---|
-| `settings.py` | Every environment and filesystem convention, read in one place: `XDG_*`, `JEV_API`, `JEV_URL`, `JEV_MODEL`, `JEV_PRICE_PER_MTOK`, `JEV_BUDGET`, provider keys and URL files |
+| `settings.py` | Every environment and filesystem convention, read in one place: `XDG_*`, `JEV_API`, `JEV_URL`, `JEV_MODEL`, `JEV_PRICE_PER_MTOK`, `JEV_BUDGET`, `JEV_MAX_REQUEST_TOKENS`, `JEV_MAX_READ_TOKENS`, provider keys and URL files |
 | `providers.py` | The catalog (`Provider`), a tool's selection of it or its own entries, and `resolve()` to one `Backend`: endpoint, model, key |
 | `image.py` | `Image`: a picture as a reference string, prepared to TypeSafe's limits and sent under `assets` |
 | `question.py` | `Noul`, `Choice` and `Score`: request bodies, full answer validation, reading answers |
@@ -128,13 +128,17 @@ reports. TypeSafe calls images
   is on 0.4.
 - **Credentials** come from the provider's variable, then `$XDG_CONFIG_HOME/jev/<provider>.key`.
   Gateways take their URL from `JEV_GATEWAY_URL` or `<provider>.url`. `JEV_URL` overrides any endpoint.
+- **Limits** are the provider's documented input-token limits, which size packed requests and refuse
+  oversized ones before sending. `JEV_MAX_REQUEST_TOKENS` and `JEV_MAX_READ_TOKENS` override them, for a
+  gateway that serves a model with another context length
+  ([docs/gateway.md](https://github.com/keltokhy/jevkit-core/blob/main/docs/gateway.md)).
 - **Metering** refuses malformed usage rather than under-counting; a response without a reported
   cost is priced from its tokens at the provider's price, zero for local servers, or the list price.
   `JEV_PRICE_PER_MTOK` overrides both.
 - **Flags** mean the same in every tool: `--budget none` is no limit and `--budget 0` spends nothing,
   and `JEV_BUDGET` sets a budget for every tool at once.
 - **Errors** keep their wording across tools: a fatal status reads `PROVIDER said 401: detail`, a
-  bad request reads `HTTP 400: detail`, and exhaustion reads `gave up after 4 attempts (last failure)`
+  bad request reads `HTTP 400: detail` (an error object's `issues` follow its message), and exhaustion reads `gave up after 4 attempts (last failure)`
   when the retries ran out, or `gave up after 15s (last failure)` when the deadline did.
   Both status errors carry `provider`, `status` and `detail` for tools that word or redact them.
 

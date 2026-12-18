@@ -10,6 +10,7 @@ from jevkit_runtime import (
     Score,
     answer_key,
     answer_keys,
+    error_detail,
     from_body,
     packed_keys,
     parse_answers,
@@ -148,6 +149,40 @@ def test_questions_read_their_own_answers_and_round_trip_through_their_bodies():
     options["maybe"] = "unsure"
     assert list(choice.options) == ["yes", "no"]
     assert Noul("{slot} fits", {"true": "{slot} fits"}).at("p1").body()["criteria"] == {"true": "p1 fits"}
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ({"detail": "Not authenticated"}, "Not authenticated"),
+        ({"detail": [{"loc": ["body", "model"], "msg": "field required"}]}, "field required"),
+        ({"error": "rate limited"}, "rate limited"),
+        ({"error": {"message": "rate limited"}}, "rate limited"),
+        # A System One server that reports validation as {"error": {"type", "message", "issues"}}.
+        (
+            {
+                "error": {
+                    "type": "invalid_request",
+                    "message": "Invalid request",
+                    "issues": [
+                        {"path": ["model"], "message": "unknown model jev-1.13.0"},
+                        {"path": ["questions", "q", "type"], "message": "expected noul"},
+                    ],
+                }
+            },
+            "Invalid request: model: unknown model jev-1.13.0; questions.q.type: expected noul",
+        ),
+        ({"error": {"issues": ["state too long"]}}, "state too long"),
+        (
+            {"error": {"message": "bad", "details": {"path": "state", "message": "empty"}}},
+            "bad: state: empty",
+        ),
+        ({"error": {"type": "overloaded"}}, '{"type": "overloaded"}'),
+        ({}, ""),
+    ],
+)
+def test_error_detail_reads_every_error_shape_in_one_line(body, expected):
+    assert error_detail(body) == expected
 
 
 def test_partial_or_absent_answers_are_errors():

@@ -229,7 +229,7 @@ def _backend(provider: Provider, key: str, source: str, model: str | None, setti
         source,
         price,
         provider.joint_reads,
-        provider.max_request_tokens,
-        provider.max_read_tokens,
+        settings.max_request_tokens or provider.max_request_tokens,
+        settings.max_read_tokens or provider.max_read_tokens,
         provider.images,
     )

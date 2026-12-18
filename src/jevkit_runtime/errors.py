@@ -39,15 +39,22 @@ class ProviderFatal(ProviderStatus, JevFatal):
 
 
 class RequestExhausted(JevError):
-    """Every attempt within the deadline failed; `last` names the final failure."""
+    """Every attempt within the deadline failed; `last` names the final failure.
 
-    def __init__(self, timeout: float, last: str, *, timed_out: bool = False):
-        self.timeout, self.last, self.timed_out = timeout, last, timed_out
-        super().__init__(f"gave up after {timeout:g}s ({last})")
+    `attempts` is set when the retries ran out before the deadline, and the message then counts them;
+    otherwise the deadline stopped it, and the message gives the seconds."""
+
+    def __init__(self, timeout: float, last: str, *, timed_out: bool = False, attempts: int | None = None):
+        self.timeout, self.last, self.timed_out, self.attempts = timeout, last, timed_out, attempts
+        if attempts is not None and not timed_out:
+            limit = f"{attempts} attempt{'s' if attempts != 1 else ''}"
+        else:
+            limit = f"{timeout:g}s"
+        super().__init__(f"gave up after {limit} ({last})")
 
     def __reduce__(self):
-        return _exhausted, (self.timeout, self.last, self.timed_out)
+        return _exhausted, (self.timeout, self.last, self.timed_out, self.attempts)
 
 
-def _exhausted(timeout: float, last: str, timed_out: bool) -> RequestExhausted:
-    return RequestExhausted(timeout, last, timed_out=timed_out)
+def _exhausted(timeout: float, last: str, timed_out: bool, attempts: int | None = None) -> RequestExhausted:
+    return RequestExhausted(timeout, last, timed_out=timed_out, attempts=attempts)

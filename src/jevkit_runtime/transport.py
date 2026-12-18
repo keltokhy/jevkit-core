@@ -69,6 +69,7 @@ async def post(
     deadline = time.monotonic() + timeout
     last = "no attempt made"
     timed_out = False
+    used: int | None = None  # set when the retries, not the deadline, ran out
     for attempt in range(attempts):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -99,9 +100,12 @@ async def post(
                 raise ProviderError(provider, response.status_code, detail)
             last = f"HTTP {response.status_code}"
             pause = max(pause, _retry_after(response))
-        if attempt + 1 == attempts or pause >= deadline - time.monotonic():
+        if attempt + 1 == attempts:
+            used = attempts
+            break
+        if pause >= deadline - time.monotonic():
             break
         if on_retry is not None:
             on_retry()
         await asyncio.sleep(pause)
-    raise RequestExhausted(timeout, last, timed_out=timed_out)
+    raise RequestExhausted(timeout, last, timed_out=timed_out, attempts=used)

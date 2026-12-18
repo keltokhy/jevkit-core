@@ -3,6 +3,15 @@
 `jevkit-runtime` is 0.x: a minor version may break the API. The JevKit tools pin `<0.(n+1)` so a
 new minor release never changes an installed tool.
 
+## 0.4.4
+
+- Under a budget, a backend's first request no longer holds the others back when it fails without a
+  charge. Before, during a provider outage every request went out alone, each through its own retries,
+  so a run took about ten times as long to give up as with no budget (#26). Reservations still carry
+  the margin on the list price until a charge is seen.
+- `RequestExhausted` says which limit stopped it: `gave up after 4 attempts (HTTP 500)` when the retries
+  ran out, and the seconds only when the deadline did. It carries the count as `attempts` (#27).
+
 ## 0.4.3
 
 - Images, experimental: `Image(path_or_bytes)` goes anywhere text goes in a request. Its value is a

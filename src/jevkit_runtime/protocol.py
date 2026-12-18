@@ -117,12 +117,32 @@ def estimate_tokens(body: dict) -> int:
 
 
 def error_detail(data: dict) -> str:
+    """A provider's error in one line: FastAPI's `detail` list, or an `error` string or object. An object's
+    `issues` (or `details`) follow its message, so a rejected request says which field was wrong."""
     found = data.get("error", data.get("detail"))
     if isinstance(found, list):
         found = "; ".join(error_detail({"detail": item}) for item in found)
     elif isinstance(found, dict):
-        found = found.get("message") or found.get("msg") or json.dumps(found)
+        message = found.get("message") or found.get("msg")
+        issues = found.get("issues", found.get("details"))
+        if isinstance(issues, dict):
+            issues = [issues]
+        if isinstance(issues, list) and issues:
+            listed = "; ".join(filter(None, (_issue(item) for item in issues)))
+            message = f"{message}: {listed}" if message and listed else message or listed
+        found = message or json.dumps(found)
     return " ".join(str(found or "").split())[:200]
+
+
+def _issue(item) -> str:
+    """One validation issue: `path: message` from an object (zod, pydantic), or the item as text."""
+    if not isinstance(item, dict):
+        return str(item)
+    where = item.get("path", item.get("loc"))
+    if isinstance(where, list):
+        where = ".".join(str(part) for part in where if part != "body")
+    message = item.get("message") or item.get("msg") or json.dumps(item)
+    return f"{where}: {message}" if where else str(message)
 
 
 def resolved_model(data: dict) -> str | None:

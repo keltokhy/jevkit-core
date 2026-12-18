@@ -11,6 +11,8 @@ def isolated(monkeypatch, tmp_path):
         "JEV_URL",
         "JEV_MODEL",
         "JEV_PRICE_PER_MTOK",
+        "JEV_MAX_REQUEST_TOKENS",
+        "JEV_MAX_READ_TOKENS",
         "TYPESAFE_API_KEY",
         "OPENROUTER_API_KEY",
     ):
@@ -103,6 +105,26 @@ def test_gateway_needs_a_complete_endpoint(monkeypatch, tmp_path):
     assert resolve(providers, "gateway").url == "https://env.invalid/v1"
     monkeypatch.setenv("JEV_URL", "https://override.invalid/v1")
     assert resolve(providers, "gateway").url == "https://override.invalid/v1"
+
+
+def test_a_gateway_to_a_longer_context_model_takes_its_limits_from_the_environment(monkeypatch):
+    providers = catalog("gateway", "laya")
+    monkeypatch.setenv("JEV_GATEWAY_API_KEY", "key")
+    monkeypatch.setenv("JEV_GATEWAY_URL", "https://gateway.invalid/v1/systemone")
+    backend = resolve(providers, "gateway")
+    assert (backend.max_request_tokens, backend.max_read_tokens) == (64_000, 32_000)
+    monkeypatch.setenv("JEV_MAX_REQUEST_TOKENS", "131_072")
+    monkeypatch.setenv("JEV_MAX_READ_TOKENS", "131072")
+    monkeypatch.setenv("JEV_MODEL", "drex-latest")
+    backend = resolve(providers, "gateway")
+    assert (backend.max_request_tokens, backend.max_read_tokens) == (131_072, 131_072)
+    assert backend.model == "drex-latest"
+    # A provider that publishes no limits gets them too, so packed requests can size themselves.
+    assert resolve(providers, "laya").max_request_tokens == 131_072
+    for bad in ("lots", "0", "-5", "1.5"):
+        monkeypatch.setenv("JEV_MAX_READ_TOKENS", bad)
+        with pytest.raises(JevFatal, match="JEV_MAX_READ_TOKENS"):
+            resolve(providers, "gateway")
 
 
 def test_local_servers_are_free_keyless_and_chosen_only_by_name(monkeypatch):

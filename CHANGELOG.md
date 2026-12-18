@@ -3,6 +3,14 @@
 `jevkit-runtime` is 0.x: a minor version may break the API. The JevKit tools pin `<0.(n+1)` so a
 new minor release never changes an installed tool.
 
+## Unreleased
+
+- Other System One servers through `--api gateway` ([jgrep#19](https://github.com/keltokhy/jgrep/issues/19)):
+  `JEV_MAX_REQUEST_TOKENS` and `JEV_MAX_READ_TOKENS` override a provider's input limits, so a gateway to
+  a model with a longer context can carry longer requests, and an `{"error": {"message", "issues"}}`
+  reply lists its issues as `path: message` instead of only the message. `docs/gateway.md` says what
+  to set for a server that serves another model.
+
 ## 0.4.4
 
 - Under a budget, a backend's first request no longer holds the others back when it fails without a

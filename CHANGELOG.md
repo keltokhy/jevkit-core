@@ -3,7 +3,7 @@
 `jevkit-runtime` is 0.x: a minor version may break the API. The JevKit tools pin `<0.(n+1)` so a
 new minor release never changes an installed tool.
 
-## Unreleased
+## 0.4.4
 
 - Under a budget, a backend's first request no longer holds the others back when it fails without a
   charge. Before, during a provider outage every request went out alone, each through its own retries,

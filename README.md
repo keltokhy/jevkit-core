@@ -70,6 +70,7 @@ width. `plan_packed` shows the calls, hits and cost without sending, and `send_p
 | `validate.py` | `audit_sample` for hand labeling, stratified by probability with sampling weights; `calibration` from the labels: reliability table, Brier score, expected calibration error, bootstrap intervals |
 | `stream.py` | `ordered_map`: judge records as a reader thread yields them, a bounded window at a time, results in input order; `open_text` |
 | `cli.py` | The flags every tool shares (`--api --model --budget --timeout -j --no-cache --stats`), help text from the catalog, the stats line, `run_sync` |
+| `progress.py` | `Progress`: one live line on a terminal while a run works, with speed, time left, projected cost, and where the budget will stop |
 | `meter.py` | Calls, cache hits, retries, hedges, tokens, cost, and which models actually answered |
 | `errors.py` | `JevError`, `JevFatal`, `JevBudgetExceeded`, `RequestExhausted`, `ProviderError`, `ProviderFatal` |
 
@@ -78,6 +79,24 @@ Every run can say what it did. `Run(tool, version, inputs=fingerprint(texts))` a
 and how often, each distinct question exactly as asked, calls, cache hits, tokens, cost, and the
 budget, with the tool's own settings under `fields`. `warnings(record)` names what a person should see,
 such as one requested model answered by several.
+
+A long run can say how it is going. `Progress` draws one line on the terminal and erases it at the end:
+
+```python
+with Progress("jgrep", unit="records", total=5000, err=sys.stderr) as progress:
+    progress.attach(client)          # its calls, retries and cost
+    out = progress.over(sys.stdout)  # printing clears the line first
+    ...
+    progress.advance()
+```
+
+```text
+jgrep: 1,240/5,000 records (25%); 212/s; 18s left; $0.0134, about $0.0540 in all
+jgrep: 1,240/5,000 records (25%); 212/s; 18s left; $0.0134, the budget ends near 60%
+```
+
+Rate, time left and cost come from the last ten seconds, so a start served from the cache does not skew
+them. Nothing is drawn when stderr is not a terminal, or before half a second has passed.
 
 Every probability can be checked. `audit_sample(rows, n=200)` draws rows from any tool's output, the
 same number from each probability bin, each with the weight of the rows it stands for; a person fills

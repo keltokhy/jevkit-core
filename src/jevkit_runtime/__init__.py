@@ -15,6 +15,7 @@ from .errors import (
 )
 from .image import Image
 from .meter import Meter
+from .progress import Progress
 from .protocol import (
     Usage,
     answer_key,
@@ -60,6 +61,7 @@ __all__ = [
     "PackedPlan",
     "PROVIDERS",
     "Plan",
+    "Progress",
     "ProviderError",
     "ProviderFatal",
     "ProviderStatus",

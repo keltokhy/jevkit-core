@@ -5,6 +5,12 @@ new minor release never changes an installed tool.
 
 ## Unreleased
 
+## 0.4.5
+
+- `Progress`: one live line for a run on a terminal, the same in every tool: how many are done, how fast,
+  the time left, retries, and the cost so far with what the whole run will cost, or where the budget will
+  stop it. Drawn by a thread, erased before anything else prints, and never written to a pipe or a log.
+  A tool shows it by adopting it; nothing changes for one that does not.
 - Other System One servers through `--api gateway` ([jgrep#19](https://github.com/keltokhy/jgrep/issues/19)):
   `JEV_MAX_REQUEST_TOKENS` and `JEV_MAX_READ_TOKENS` override a provider's input limits, so a gateway to
   a model with a longer context can carry longer requests, and an `{"error": {"message", "issues"}}`
